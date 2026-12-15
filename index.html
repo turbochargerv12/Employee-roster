@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Roster</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --danger:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:17px; margin:0 12px 0 0; }
+  #weekLabel { font-weight:600; min-width:190px; text-align:center; }
+  #status { margin-left:auto; color:var(--muted); font-size:12px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); border-radius:6px; padding:6px 10px; cursor:pointer; }
+  button:hover { border-color:#c7ccd4; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--danger); }
+  main { padding:16px; overflow-x:auto; }
+  table { border-collapse:separate; border-spacing:0; width:100%; min-width:900px; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { border-bottom:1px solid var(--line); border-right:1px solid var(--line); vertical-align:top; padding:6px; }
+  th { background:#fafbfc; font-weight:600; text-align:left; font-size:13px; }
+  th.today { background:#eff6ff; color:var(--accent); }
+  td.cell { height:64px; cursor:pointer; width:12%; }
+  td.cell:hover { background:#f9fafb; }
+  td.cell:hover:empty::after { content:"+ add"; color:#9ca3af; font-size:12px; }
+  td.emp { width:180px; cursor:pointer; }
+  .emp-name { font-weight:600; display:flex; align-items:center; gap:6px; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; }
+  .sub { color:var(--muted); font-size:12px; }
+  .shift { border-radius:5px; padding:3px 6px; margin-bottom:4px; font-size:12px; color:#111; border-left:4px solid; }
+  .shift b { font-weight:600; }
+  tfoot td { background:#fafbfc; font-size:12px; color:var(--muted); }
+  .empty { text-align:center; padding:48px; color:var(--muted); }
+  dialog { border:none; border-radius:10px; padding:20px; width:340px; box-shadow:0 10px 40px rgba(0,0,0,.2); }
+  dialog::backdrop { background:rgba(0,0,0,.3); }
+  dialog h2 { margin:0 0 12px; font-size:16px; }
+  label { display:block; margin-bottom:10px; font-size:12px; color:var(--muted); }
+  input, select { display:block; width:100%; margin-top:3px; font:inherit; padding:7px; border:1px solid var(--line); border-radius:6px; color:var(--ink); }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  .actions { display:flex; gap:8px; margin-top:14px; } .actions .spacer { flex:1; }
+  #login { max-width:320px; margin:15vh auto; background:var(--card); padding:24px; border-radius:10px; border:1px solid var(--line); }
+  @media print { header button, #status { display:none; } body { background:#fff; } main { padding:0; } td.cell:hover::after { content:none; } }
+</style>
+</head>
+<body>
+
+<div id="login" hidden>
+  <h2 style="margin-top:0">Staff Roster</h2>
+  <form id="loginForm">
+    <label>Password <input type="password" id="pw" autofocus></label>
+    <button class="primary" style="width:100%">Open roster</button>
+    <p id="loginErr" class="sub" style="color:var(--danger)"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <h1>Staff Roster</h1>
+    <button id="prev" title="Previous week">◀</button>
+    <span id="weekLabel"></span>
+    <button id="next" title="Next week">▶</button>
+    <button id="today">This week</button>
+    <button id="copyWeek" title="Copy last week's shifts into this week">Copy last week</button>
+    <button id="addEmp" class="primary">+ Employee</button>
+    <button onclick="print()">Print</button>
+    <span id="status"></span>
+  </header>
+  <main id="grid"></main>
+</div>
+
+<dialog id="shiftDlg">
+  <form method="dialog" id="shiftForm">
+    <h2 id="shiftTitle">Shift</h2>
+    <label>Employee <select id="sEmp"></select></label>
+    <label>Date <input type="date" id="sDate" required></label>
+    <div class="row">
+      <label>Start <input type="time" id="sStart" required></label>
+      <label>End <input type="time" id="sEnd" required></label>
+    </div>
+    <label>Note / position <input id="sNote" placeholder="e.g. Front desk"></label>
+    <div class="actions">
+      <button type="button" class="danger" id="sDelete">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="empDlg">
+  <form method="dialog" id="empForm">
+    <h2 id="empTitle">Employee</h2>
+    <label>Name <input id="eName" required></label>
+    <label>Role <input id="eRole" placeholder="e.g. Barista"></label>
+    <div class="row">
+      <label>Colour <input type="color" id="eColor"></label>
+      <label>Default start <input type="time" id="eStart"></label>
+      <label>Default end <input type="time" id="eEnd"></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="danger" id="eDelete">Remove</button>
+      <span class="spacer"></span>
+      <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const COLORS = ["#2563eb","#16a34a","#d97706","#db2777","#7c3aed","#0891b2","#dc2626","#65a30d"];
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+let data = { version: 0, employees: [], shifts: [] };
+let weekStart = mondayOf(new Date());
+let editing = null;
+
+// ---------- dates ----------
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function mondayOf(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function weekDates(start = weekStart) { return DAYS.map((_, i) => iso(addDays(start, i))); }
+function hours(s) {
+  const [sh, sm] = s.start.split(":").map(Number), [eh, em] = s.end.split(":").map(Number);
+  let m = (eh*60+em) - (sh*60+sm); if (m <= 0) m += 1440; // overnight shift
+  return m / 60;
+}
+const fmtH = h => (Math.round(h*100)/100) + "h";
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+// ---------- server ----------
+function headers() { return { "Content-Type": "application/json", "x-roster-password": localStorage.rosterPw || "" }; }
+async function load() {
+  status("Loading…");
+  const r = await fetch("/api/roster", { headers: headers() });
+  if (r.status === 401) return showLogin(localStorage.rosterPw ? "Wrong password" : "");
+  if (!r.ok) return status("⚠ " + ((await r.json().catch(() => ({}))).error || "Load failed"));
+  data = await r.json();
+  $("login").hidden = true; $("app").hidden = false;
+  render(); status("Saved");
+}
+async function save() {
+  status("Saving…");
+  const r = await fetch("/api/roster", { method: "PUT", headers: headers(), body: JSON.stringify(data) });
+  if (r.status === 409) {
+    data = await r.json(); render();
+    alert("Someone else changed the roster at the same time. The latest version has been loaded — please redo your last change.");
+    return status("Reloaded");
+  }
+  if (!r.ok) return status("⚠ Save failed: " + ((await r.json().catch(() => ({}))).error || r.status));
+  data = await r.json(); render(); status("Saved");
+}
+function status(t) { $("status").textContent = t; }
+function showLogin(err) { $("app").hidden = true; $("login").hidden = false; $("loginErr").textContent = err; $("pw").focus(); }
+$("loginForm").onsubmit = e => { e.preventDefault(); localStorage.rosterPw = $("pw").value; load(); };
+
+// ---------- render ----------
+function render() {
+  const dates = weekDates(), todayIso = iso(new Date());
+  const end = addDays(weekStart, 6);
+  $("weekLabel").textContent = `${weekStart.toLocaleDateString(undefined,{day:"numeric",month:"short"})} – ${end.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}`;
+
+  if (!data.employees.length) {
+    $("grid").innerHTML = `<div class="empty">No employees yet.<br><br><button class="primary" onclick="openEmp()">+ Add your first employee</button></div>`;
+    return;
+  }
+  const weekShifts = data.shifts.filter(s => dates.includes(s.date));
+  const dayTotals = dates.map(d => weekShifts.filter(s => s.date === d).reduce((a, s) => a + hours(s), 0));
+
+  let h = `<table><thead><tr><th>Employee</th>`;
+  dates.forEach((d, i) => h += `<th class="${d === todayIso ? "today" : ""}">${DAYS[i]} <span class="sub">${Number(d.slice(8))}/${Number(d.slice(5,7))}</span></th>`);
+  h += `<th>Hours</th></tr></thead><tbody>`;
+  for (const e of data.employees) {
+    const mine = weekShifts.filter(s => s.empId === e.id);
+    h += `<tr><td class="emp" data-emp="${e.id}"><div class="emp-name"><span class="dot" style="background:${esc(e.color)}"></span>${esc(e.name)}</div><div class="sub">${esc(e.role)}</div></td>`;
+    for (const d of dates) {
+      h += `<td class="cell" data-emp="${e.id}" data-date="${d}">`;
+      for (const s of mine.filter(s => s.date === d).sort((a, b) => a.start.localeCompare(b.start)))
+        h += `<div class="shift" data-shift="${s.id}" style="background:${esc(e.color)}22;border-color:${esc(e.color)}"><b>${s.start}–${s.end}</b>${s.note ? `<br>${esc(s.note)}` : ""}</div>`;
+      h += `</td>`;
+    }
+    h += `<td><b>${fmtH(mine.reduce((a, s) => a + hours(s), 0))}</b><div class="sub">${mine.length} shift${mine.length === 1 ? "" : "s"}</div></td></tr>`;
+  }
+  h += `</tbody><tfoot><tr><td>Total</td>${dayTotals.map(t => `<td>${fmtH(t)}</td>`).join("")}<td><b>${fmtH(dayTotals.reduce((a, b) => a + b, 0))}</b></td></tr></tfoot></table>`;
+  $("grid").innerHTML = h;
+}
+
+$("grid").onclick = e => {
+  const shiftEl = e.target.closest("[data-shift]"), cell = e.target.closest("td.cell"), emp = e.target.closest("td.emp");
+  if (shiftEl) openShift(data.shifts.find(s => s.id === shiftEl.dataset.shift));
+  else if (cell) openShift(null, cell.dataset.emp, cell.dataset.date);
+  else if (emp) openEmp(data.employees.find(x => x.id === emp.dataset.emp));
+};
+
+// ---------- shift dialog ----------
+function openShift(shift, empId, date) {
+  editing = shift;
+  const emp = data.employees.find(x => x.id === (shift ? shift.empId : empId));
+  $("sEmp").innerHTML = data.employees.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("sEmp").value = emp.id;
+  $("sDate").value = shift ? shift.date : date;
+  $("sStart").value = shift ? shift.start : (emp.start || "09:00");
+  $("sEnd").value = shift ? shift.end : (emp.end || "17:00");
+  $("sNote").value = shift ? shift.note || "" : "";
+  $("shiftTitle").textContent = shift ? "Edit shift" : "Add shift";
+  $("sDelete").hidden = !shift;
+  $("shiftDlg").showModal();
+}
+$("shiftForm").onsubmit = () => {
+  const s = { id: editing ? editing.id : uid(), empId: $("sEmp").value, date: $("sDate").value, start: $("sStart").value, end: $("sEnd").value, note: $("sNote").value.trim() };
+  data.shifts = data.shifts.filter(x => x.id !== s.id).concat(s);
+  save();
+};
+$("sDelete").onclick = () => { data.shifts = data.shifts.filter(x => x.id !== editing.id); $("shiftDlg").close(); save(); };
+
+// ---------- employee dialog ----------
+function openEmp(emp) {
+  editing = emp || null;
+  $("eName").value = emp ? emp.name : "";
+  $("eRole").value = emp ? emp.role || "" : "";
+  $("eColor").value = emp ? emp.color : COLORS[data.employees.length % COLORS.length];
+  $("eStart").value = emp ? emp.start || "" : "09:00";
+  $("eEnd").value = emp ? emp.end || "" : "17:00";
+  $("empTitle").textContent = emp ? "Edit employee" : "Add employee";
+  $("eDelete").hidden = !emp;
+  $("empDlg").showModal();
+}
+$("empForm").onsubmit = () => {
+  const e = { id: editing ? editing.id : uid(), name: $("eName").value.trim(), role: $("eRole").value.trim(), color: $("eColor").value, start: $("eStart").value, end: $("eEnd").value };
+  const i = data.employees.findIndex(x => x.id === e.id);
+  if (i >= 0) data.employees[i] = e; else data.employees.push(e);
+  save();
+};
+$("eDelete").onclick = () => {
+  if (!confirm(`Remove ${editing.name} and all their shifts?`)) return;
+  data.employees = data.employees.filter(x => x.id !== editing.id);
+  data.shifts = data.shifts.filter(s => s.empId !== editing.id);
+  $("empDlg").close(); save();
+};
+
+// ---------- toolbar ----------
+$("prev").onclick = () => { weekStart = addDays(weekStart, -7); render(); };
+$("next").onclick = () => { weekStart = addDays(weekStart, 7); render(); };
+$("today").onclick = () => { weekStart = mondayOf(new Date()); render(); };
+$("addEmp").onclick = () => openEmp();
+$("copyWeek").onclick = () => {
+  const last = weekDates(addDays(weekStart, -7)), cur = weekDates();
+  const src = data.shifts.filter(s => last.includes(s.date));
+  if (!src.length) return alert("Last week has no shifts to copy.");
+  const existing = data.shifts.filter(s => cur.includes(s.date)).length;
+  if (!confirm(`Copy ${src.length} shift(s) from last week?` + (existing ? ` This week's ${existing} existing shift(s) will be kept.` : ""))) return;
+  data.shifts.push(...src.map(s => ({ ...s, id: uid(), date: cur[last.indexOf(s.date)] })));
+  save();
+};
+
+load();
+</script>
+</body>
+</html>
