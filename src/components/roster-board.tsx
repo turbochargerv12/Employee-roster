@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type Employee, type RosterWeek, type Shift } from "@/lib/api-client";
 import { can } from "@/lib/permissions";
+import { toCsv } from "@/lib/roster-stats";
 import { addDays, formatHours, mondayOf, shiftHours, today, weekDates, WEEKDAYS } from "@/lib/time";
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select } from "./ui";
 import { useUser } from "./user-context";
@@ -33,6 +34,23 @@ export function RosterBoard() {
     void load();
   }, [load]);
 
+  function exportCsv() {
+    if (!data) return;
+    const byId = new Map(data.employees.map((e) => [e.id, e]));
+    const rows = [...data.shifts]
+      .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+      .map((s) => {
+        const e = byId.get(s.employeeId);
+        return [e?.name ?? "", e?.position ?? "", s.date, WEEKDAYS[weekDates(week).indexOf(s.date)], s.start, s.end, shiftHours(s), s.note];
+      });
+    const csv = toCsv([["Employee", "Position", "Date", "Day", "Start", "End", "Hours", "Note"], ...rows]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `roster-${week}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   async function copyLastWeek() {
     if (!confirm("Copy all shifts from last week into this week? Shifts that would clash are skipped.")) return;
     try {
@@ -61,6 +79,7 @@ export function RosterBoard() {
         </div>
         <div className="flex gap-1 print:hidden">
           {canEdit && <Button onClick={copyLastWeek}>Copy last week</Button>}
+          <Button onClick={exportCsv} disabled={!data?.shifts.length}>Export CSV</Button>
           <Button onClick={() => window.print()}>Print</Button>
         </div>
       </PageHeader>

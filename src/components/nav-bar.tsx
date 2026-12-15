@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api-client";
 import { can, ROLE_LABELS } from "@/lib/permissions";
+import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui";
 import { useUser } from "./user-context";
 
@@ -12,6 +13,7 @@ export function NavBar() {
   const pathname = usePathname();
   const router = useRouter();
   const links = [
+    { href: "/dashboard", label: "Dashboard", show: true },
     { href: "/", label: "Roster", show: true },
     { href: "/employees", label: "Employees", show: can(user.role, "employees:write") },
     { href: "/users", label: "Logins", show: can(user.role, "users:manage") },
@@ -42,6 +44,7 @@ export function NavBar() {
           <br />
           {ROLE_LABELS[user.role]}
         </span>
+        <ThemeToggle />
         <Button variant="ghost" onClick={logout}>
           Sign out
         </Button>

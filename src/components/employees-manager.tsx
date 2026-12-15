@@ -12,6 +12,7 @@ export function EmployeesManager() {
   const [list, setList] = useState<Employee[] | null>(null);
   const [logins, setLogins] = useState<UserRow[]>([]);
   const [showArchived, setShowArchived] = useState(false);
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
   const [error, setError] = useState("");
 
@@ -42,12 +43,18 @@ export function EmployeesManager() {
     }
   }
 
-  const visible = (list ?? []).filter((e) => showArchived || !e.archived);
+  const q = query.trim().toLowerCase();
+  const visible = (list ?? []).filter(
+    (e) => (showArchived || !e.archived) && (!q || e.name.toLowerCase().includes(q) || e.position.toLowerCase().includes(q)),
+  );
   const loginName = (id: string | null) => logins.find((u) => u.id === id)?.email;
 
   return (
     <>
       <PageHeader title="Employees">
+        <div className="w-56">
+          <Input type="search" placeholder="Search name or position" aria-label="Search employees" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
         <label className="flex items-center gap-1.5 text-sm text-slate-600">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           Show archived
@@ -76,7 +83,7 @@ export function EmployeesManager() {
             )}
             {list && visible.length === 0 && (
               <tr>
-                <td className="p-6 text-center text-slate-500" colSpan={5}>No employees yet. Add your first one.</td>
+                <td className="p-6 text-center text-slate-500" colSpan={5}>{list.length ? "No employees match." : "No employees yet. Add your first one."}</td>
               </tr>
             )}
             {visible.map((e) => (

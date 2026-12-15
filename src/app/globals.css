@@ -1,7 +1,53 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Chart colours: the validated reference palette (light / dark steps). */
+:root {
+  --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600;
+  --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; --chart-8: #ec4647;
+  --chart-muted: #c2c2c2;
+  --chart-grid: #e7e7e7;
+}
+
+/*
+ * Dark mode remaps the colour scale the whole UI is built from, so components need no dark: classes.
+ * Screen only: printouts stay light.
+ */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --color-white: #1a202b;
+    --color-slate-50: #10141b;
+    --color-slate-100: #252d3a;
+    --color-slate-200: #2c3544;
+    --color-slate-300: #3b4658;
+    --color-slate-400: #6c7788;
+    --color-slate-500: #95a0b0;
+    --color-slate-600: #b3bcc8;
+    --color-slate-700: #cdd4de;
+    --color-slate-800: #e1e6ed;
+    --color-slate-900: #f1f4f8;
+    --color-blue-50: #16294a;
+    --color-blue-700: #8fbaff;
+    --color-red-50: #3a1b1e;
+    --color-red-200: #5e2c30;
+    --color-red-600: #f47878;
+    --color-red-700: #ffa5a5;
+    --color-green-50: #12301f;
+    --color-green-800: #93e2ab;
+    --color-amber-50: #33270f;
+    --color-amber-200: #6b4f12;
+
+    --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05;
+    --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; --chart-8: #eb6263;
+    --chart-muted: #474747;
+    --chart-grid: #303030;
+  }
 }
 
 @media print {

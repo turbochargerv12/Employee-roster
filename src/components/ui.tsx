@@ -7,7 +7,7 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 type Variant = "default" | "primary" | "danger" | "ghost";
 const VARIANTS: Record<Variant, string> = {
   default: "border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
-  primary: "border-blue-600 bg-blue-600 text-white hover:bg-blue-700",
+  primary: "border-blue-600 bg-blue-600 text-[#fff] hover:bg-blue-700", // literal white: --color-white is remapped in dark mode
   danger: "border-red-200 bg-white text-red-600 hover:bg-red-50",
   ghost: "border-transparent bg-transparent text-slate-600 hover:bg-slate-100",
 };
@@ -65,7 +65,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto w-[min(420px,calc(100vw-2rem))] rounded-xl p-0 shadow-2xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(420px,calc(100vw-2rem))] rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/50"
     >
       {open && (
         <div className="p-5">
